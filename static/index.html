@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KIAN</title>
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --border: #30363d;
+    --text: #e6edf3; --muted: #8b949e; --accent: #1f6feb;
+    --you: #1f6feb; --kian: #21262d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    height: 100vh; display: flex; flex-direction: column;
+  }
+  header {
+    padding: 14px 20px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 10px; background: var(--panel);
+  }
+  header .dot { width: 9px; height: 9px; border-radius: 50%; background: #3fb950; }
+  header .dot.off { background: #f85149; }
+  header h1 { font-size: 16px; font-weight: 600; }
+  header .sub { font-size: 12px; color: var(--muted); margin-left: auto; }
+  #chat {
+    flex: 1; overflow-y: auto; padding: 20px;
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .msg { max-width: 80%; padding: 11px 15px; border-radius: 14px; line-height: 1.5;
+         white-space: pre-wrap; word-wrap: break-word; font-size: 14px; }
+  .msg.you { align-self: flex-end; background: var(--you); color: #fff;
+             border-bottom-right-radius: 4px; }
+  .msg.kian { align-self: flex-start; background: var(--kian); border: 1px solid var(--border);
+              border-bottom-left-radius: 4px; }
+  .msg .route { font-size: 11px; color: var(--muted); margin-top: 6px; }
+  .msg a { color: #58a6ff; }
+  .typing { align-self: flex-start; color: var(--muted); font-size: 13px; font-style: italic; }
+  footer {
+    padding: 12px 16px; border-top: 1px solid var(--border); background: var(--panel);
+    display: flex; gap: 8px; align-items: center;
+  }
+  #input {
+    flex: 1; background: var(--bg); border: 1px solid var(--border); color: var(--text);
+    border-radius: 10px; padding: 11px 14px; font-size: 14px; resize: none;
+    font-family: inherit; max-height: 120px;
+  }
+  #input:focus { outline: none; border-color: var(--accent); }
+  button.icon {
+    background: var(--bg); border: 1px solid var(--border); color: var(--text);
+    width: 42px; height: 42px; border-radius: 10px; cursor: pointer; font-size: 18px;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  button.icon:hover { border-color: var(--accent); }
+  button.icon.active { background: var(--accent); color: #fff; }
+  button.send { background: var(--accent); color: #fff; border: none; }
+  #file { display: none; }
+</style>
+</head>
+<body>
+  <header>
+    <span class="dot" id="status-dot"></span>
+    <h1>KIAN</h1>
+    <select id="model-picker" title="Which model handles tasks" style="margin-left:auto;
+        background:var(--bg);color:var(--text);border:1px solid var(--border);
+        border-radius:8px;padding:5px 8px;font-size:12px;cursor:pointer">
+      <option>loading…</option>
+    </select>
+    <span class="sub" id="ollama-status">checking…</span>
+  </header>
+
+  <div id="chat">
+    <div class="msg kian">Hey there 👋 Type, talk, or drop a file. What do you need?</div>
+  </div>
+
+  <footer>
+    <button class="icon" title="Upload file" onclick="document.getElementById('file').click()">📎</button>
+    <input type="file" id="file" accept=".pdf,.csv,.txt,.docx" onchange="uploadFile(this.files[0])">
+    <textarea id="input" rows="1" placeholder="Message KIAN…"
+              onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();send()}"></textarea>
+    <button class="icon" id="mic" title="Voice input" onclick="toggleMic()">🎤</button>
+    <button class="icon send" title="Send" onclick="send()">➤</button>
+  </footer>
+
+<script>
+const chat = document.getElementById('chat');
+const input = document.getElementById('input');
+
+// auto-grow textarea
+input.addEventListener('input', () => {
+  input.style.height = 'auto';
+  input.style.height = Math.min(input.scrollHeight, 120) + 'px';
+});
+
+function addMsg(text, who, route) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + who;
+  // linkify urls
+  const html = escapeHtml(text).replace(/(https?:\/\/[^\s]+)/g,
+    '<a href="$1" target="_blank">$1</a>');
+  div.innerHTML = html;
+  if (route) {
+    const r = document.createElement('div');
+    r.className = 'route';
+    r.textContent = 'route: ' + route;
+    div.appendChild(r);
+  }
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+  return div;
+}
+function escapeHtml(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+function showTyping() {
+  const t = document.createElement('div');
+  t.className = 'typing'; t.id = 'typing'; t.textContent = 'KIAN is thinking…';
+  chat.appendChild(t); chat.scrollTop = chat.scrollHeight;
+}
+function hideTyping(){ const t=document.getElementById('typing'); if(t)t.remove(); }
+
+async function send() {
+  const text = input.value.trim();
+  if (!text) return;
+  addMsg(text, 'you');
+  input.value = ''; input.style.height = 'auto';
+  showTyping();
+  try {
+    const r = await fetch('/ask', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({text: text, speak: speakReplies})
+    });
+    const data = await r.json();
+    hideTyping();
+    addMsg(data.answer || '(no answer)', 'kian', data.route);
+  } catch (e) {
+    hideTyping(); addMsg('Error: ' + e, 'kian');
+  }
+}
+
+async function uploadFile(file) {
+  if (!file) return;
+  addMsg('📎 ' + file.name, 'you');
+  showTyping();
+  const fd = new FormData(); fd.append('file', file);
+  try {
+    const r = await fetch('/upload', {method: 'POST', body: fd});
+    const data = await r.json();
+    hideTyping();
+    addMsg(data.answer || '(uploaded)', 'kian', data.route);
+  } catch (e) { hideTyping(); addMsg('Upload error: ' + e, 'kian'); }
+}
+
+// ---- Voice input via browser Web Speech API ----
+let recognizing = false, recognition = null, speakReplies = false;
+function toggleMic() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { addMsg('Voice not supported in this browser. Use Chrome.', 'kian'); return; }
+  const mic = document.getElementById('mic');
+  if (recognizing) { recognition.stop(); return; }
+  recognition = new SR();
+  recognition.lang = 'en-US'; recognition.interimResults = false;
+  recognition.onstart = () => { recognizing = true; mic.classList.add('active'); speakReplies = true; };
+  recognition.onend = () => { recognizing = false; mic.classList.remove('active'); };
+  recognition.onresult = (e) => {
+    input.value = e.results[0][0].transcript;
+    send();
+  };
+  recognition.onerror = (e) => { addMsg('Voice error: ' + e.error, 'kian'); };
+  recognition.start();
+}
+
+// ---- Health check ----
+async function checkHealth() {
+  try {
+    const r = await fetch('/health'); const d = await r.json();
+    const dot = document.getElementById('status-dot');
+    const stat = document.getElementById('ollama-status');
+    if (d.ollama) { dot.classList.remove('off'); stat.textContent = 'Ollama: online'; }
+    else { dot.classList.add('off'); stat.textContent = 'Ollama: offline — run `ollama serve`'; }
+  } catch { document.getElementById('ollama-status').textContent = 'server unreachable'; }
+}
+checkHealth(); setInterval(checkHealth, 15000);
+
+// ---- Model picker ----
+async function loadModels() {
+  try {
+    const r = await fetch('/models'); const d = await r.json();
+    const sel = document.getElementById('model-picker');
+    sel.innerHTML = '';
+    (d.models || []).forEach(m => {
+      const o = document.createElement('option');
+      o.value = m; o.textContent = m;
+      if (m === d.current) o.selected = true;
+      sel.appendChild(o);
+    });
+    if (!d.models || !d.models.length) {
+      sel.innerHTML = '<option>' + (d.current || 'no models') + '</option>';
+    }
+    sel.onchange = async () => {
+      await fetch('/set_model', {method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({model: sel.value})});
+      addMsg('Switched task model to ' + sel.value, 'kian');
+    };
+  } catch {}
+}
+loadModels();
+</script>
+</body>
+</html>

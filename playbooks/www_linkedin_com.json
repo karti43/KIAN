@@ -1,0 +1,7 @@
+[
+  {
+    "action": "click",
+    "selector": "[aria-label=\"Apply on company website\"]",
+    "text": "Apply"
+  }
+]

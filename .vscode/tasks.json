@@ -1,0 +1,161 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "KIAN: Launch Chrome (debug mode for forms)",
+      "type": "shell",
+      "command": "bash",
+      "args": ["${workspaceFolder}/scripts/launch_chrome_debug.sh"],
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true,
+        "focus": true
+      },
+      "detail": "Launches Chrome in the dedicated KIAN profile with CDP enabled on :9222. Run this FIRST before any apply-flow."
+    },
+    {
+      "label": "KIAN: REPL",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/python",
+      "args": ["${workspaceFolder}/kian.py"],
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true,
+        "focus": true
+      },
+      "detail": "Open the KIAN REPL. Type your message at the 'you >' prompt."
+    },
+    {
+      "label": "KIAN: Smoke test (every agent)",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/python",
+      "args": ["${workspaceFolder}/kian.py", "smoke"],
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      },
+      "detail": "Runs every registered agent against a canned input. Heartbeat check."
+    },
+    {
+      "label": "KIAN: Status (Ollama, RAM, schedules)",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/python",
+      "args": ["${workspaceFolder}/kian.py", "status"],
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      }
+    },
+    {
+      "label": "KIAN: Doctor (health check)",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/python",
+      "args": ["${workspaceFolder}/kian.py", "doctor"],
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      }
+    },
+    {
+      "label": "KIAN: Find jobs and apply (THE BIG ONE)",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/python",
+      "args": [
+        "${workspaceFolder}/kian.py",
+        "find ${input:jobCount} ${input:jobRole} jobs in ${input:jobLocation} and apply with my resume"
+      ],
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true,
+        "focus": true
+      },
+      "detail": "Full apply pipeline: search + rank + tailor + fill + upload + review. Requires Chrome debug mode + Ollama running."
+    },
+    {
+      "label": "KIAN: Run pytest",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/pytest",
+      "args": ["tests", "-q"],
+      "problemMatcher": [],
+      "group": {
+        "kind": "test",
+        "isDefault": true
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      }
+    },
+    {
+      "label": "KIAN: List active schedules",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/python",
+      "args": ["${workspaceFolder}/kian.py", "schedules"],
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      }
+    },
+    {
+      "label": "KIAN: Open today's smoke log",
+      "type": "shell",
+      "command": "code",
+      "args": [
+        "${workspaceFolder}/logs/smoke-$(date +%Y-%m-%d).log"
+      ],
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "silent",
+        "panel": "shared"
+      },
+      "detail": "Opens today's smoke log in a VSCode tab"
+    },
+    {
+      "label": "KIAN: Edit resume.json",
+      "type": "shell",
+      "command": "code",
+      "args": ["${workspaceFolder}/data/resume.json"],
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "silent",
+        "panel": "shared"
+      },
+      "detail": "Open your resume in a VSCode editor tab"
+    }
+  ],
+  "inputs": [
+    {
+      "id": "jobCount",
+      "description": "How many jobs to find",
+      "type": "promptString",
+      "default": "3"
+    },
+    {
+      "id": "jobRole",
+      "description": "Role to search for",
+      "type": "promptString",
+      "default": "data analyst"
+    },
+    {
+      "id": "jobLocation",
+      "description": "Location",
+      "type": "promptString",
+      "default": "New York, NY"
+    }
+  ]
+}

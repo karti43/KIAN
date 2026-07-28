@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "KIAN — in Chrome",
+  "version": "0.1.0",
+  "description": "Your local KIAN assistant, in the browser. Reads the page you're on and acts on your command.",
+  "action": { "default_popup": "popup.html", "default_title": "KIAN" },
+  "permissions": ["activeTab", "scripting"],
+  "host_permissions": ["http://127.0.0.1:8765/*"],
+  "icons": {}
+}

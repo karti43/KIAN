@@ -1,0 +1,67 @@
+# ─────────────────────────────────────────────────────────────────────────
+# KIAN — never commit personal data, secrets, sessions, or runtime state.
+# ─────────────────────────────────────────────────────────────────────────
+
+# Live Chrome profile — cookies, saved passwords, LinkedIn session, history.
+# NEVER commit this.
+chrome_profile/
+
+# All runtime/personal data (resume, DB, connections, telegram token, uploads).
+# Keep ONLY the example template. Use data/* (not data/) so the negation below
+# can re-include the one template file.
+data/*
+!data/resume.example.json
+
+# Logs and repair proposals (may contain message content, chat_ids)
+logs/
+output/
+
+# Local resumes / generated PDFs
+*.pdf
+resumes/
+
+# Databases
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+
+# Secrets / env / local config
+.env
+.env.*
+*secret*
+*token*
+credentials*
+kian-jobs/config.json
+
+# Voice models (large)
+models/vosk-model-*/
+
+# Browser extension local overrides
+extension/*.local.js
+
+# Backups / scratch
+_kian_backup/
+kian_fixes/
+kian_fixes.zip
+*.zip
+*.bak
+*.tmp
+
+# Stray empty files (accidental shell redirects)
+/open
+/what
+
+# OS / editor
+.DS_Store
+.idea/
+*.swp

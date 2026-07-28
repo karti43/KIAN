@@ -1,0 +1,56 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "KIAN — REPL (debug)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/kian.py",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "justMyCode": false
+    },
+    {
+      "name": "KIAN — one-shot (debug)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/kian.py",
+      "args": ["${input:oneShotMessage}"],
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "justMyCode": false
+    },
+    {
+      "name": "KIAN — smoke (debug)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/kian.py",
+      "args": ["smoke"],
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "justMyCode": false
+    },
+    {
+      "name": "KIAN — pytest current file",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["${file}", "-v"],
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "justMyCode": false
+    }
+  ],
+  "inputs": [
+    {
+      "id": "oneShotMessage",
+      "description": "Your message to KIAN",
+      "type": "promptString",
+      "default": "find 3 data analyst jobs in NYC and apply with my resume"
+    }
+  ]
+}

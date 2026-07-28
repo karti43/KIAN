@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KIAN — Control Center</title>
+<style>
+  :root {
+    --bg:#05121a; --bg2:#08202b; --panel:#0b2531; --panel2:#0e2e3b;
+    --border:#1c4a56; --glow:#4fe3e3; --text:#d3ecef; --muted:#6f9aa3; --dim:#4b6f78;
+    --accent:#3fd7e0; --accent2:#0e6b78; --green:#4fe08a; --red:#ff5c6a;
+    --amber:#ffca4d; --purple:#c58bff; --cyan:#4fe3e3; --pink:#ff5c9e;
+    --mono:ui-monospace,"SF Mono",Menlo,"Cascadia Code",monospace;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html,body { height:100%; }
+  body {
+    background:#05121a; color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    display:grid; grid-template-columns:232px 1fr; grid-template-rows:52px 1fr;
+    grid-template-areas:"head head" "nav main"; height:100vh; overflow:hidden;
+  }
+  /* Ambient hex + glow backdrop */
+  body::before { content:''; position:fixed; inset:0; z-index:-2; pointer-events:none;
+    background:
+      radial-gradient(ellipse at 15% 0%, rgba(79,227,227,.10), transparent 45%),
+      radial-gradient(ellipse at 92% 100%, rgba(255,92,158,.09), transparent 45%),
+      linear-gradient(160deg,#061821,#04121a 60%,#05161d); }
+  body::after { content:''; position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:.5;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='56' height='96' viewBox='0 0 56 96'><path d='M28 0l28 16v32L28 64 0 48V16z M28 64l28 16v32' fill='none' stroke='%234fe3e3' stroke-opacity='0.05' stroke-width='1'/></svg>"); }
+  /* Header — HUD strip */
+  header {
+    grid-area:head; display:flex; align-items:center; gap:12px; padding:0 18px;
+    background:linear-gradient(180deg,rgba(11,37,49,.95),rgba(6,22,29,.9));
+    border-bottom:1px solid var(--border);
+    box-shadow:0 1px 0 rgba(79,227,227,.15), 0 6px 24px rgba(0,0,0,.5); }
+  .brand { display:flex; align-items:center; gap:9px; font-weight:700; font-size:15px;
+    letter-spacing:2px; font-family:var(--mono); color:#eafeff; text-transform:uppercase; }
+  .brand .logo { width:22px; height:22px; display:flex; align-items:center; justify-content:center;
+    font-size:15px; color:var(--cyan); text-shadow:0 0 10px var(--cyan); animation:flick 4s infinite; }
+  @keyframes flick { 0%,97%,100%{opacity:1} 98%{opacity:.4} }
+  .pill { display:flex; align-items:center; gap:6px; font-size:10.5px; color:var(--muted);
+    background:rgba(8,32,43,.7); border:1px solid var(--border); padding:5px 10px; border-radius:4px;
+    font-family:var(--mono); letter-spacing:.5px; text-transform:uppercase; }
+  .dot { width:7px; height:7px; border-radius:50%; background:var(--green); box-shadow:0 0 9px var(--green); }
+  .dot.off { background:var(--red); box-shadow:0 0 9px var(--red); }
+  .dot.busy { background:var(--amber); box-shadow:0 0 9px var(--amber); animation:pulse 1s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.25} }
+  header .spacer { flex:1; }
+  select, .btn {
+    background:rgba(8,32,43,.8); color:var(--text); border:1px solid var(--border);
+    border-radius:4px; padding:6px 10px; font-size:11px; cursor:pointer; font-family:var(--mono);
+    letter-spacing:.5px; transition:.15s; }
+  select:hover,.btn:hover { border-color:var(--cyan); box-shadow:0 0 12px rgba(79,227,227,.25); color:#eafeff; }
+  .btn.primary { background:linear-gradient(180deg,var(--accent2),#0a4a54); border-color:var(--cyan); color:#eafeff; }
+  /* Nav */
+  nav { grid-area:nav; background:linear-gradient(180deg,rgba(8,32,43,.6),rgba(5,18,26,.6));
+    border-right:1px solid var(--border); padding:16px 12px; display:flex; flex-direction:column;
+    gap:3px; overflow-y:auto; }
+  .navitem { display:flex; align-items:center; gap:11px; padding:11px 13px; border-radius:5px;
+    cursor:pointer; color:var(--muted); font-size:12.5px; font-weight:600; user-select:none;
+    font-family:var(--mono); letter-spacing:.8px; text-transform:uppercase; position:relative;
+    border:1px solid transparent; transition:.15s; }
+  .navitem:hover { background:rgba(79,227,227,.06); color:var(--text); }
+  .navitem.active { background:linear-gradient(90deg,rgba(79,227,227,.14),rgba(79,227,227,.02));
+    color:#eafeff; border-color:rgba(79,227,227,.3); box-shadow:inset 2px 0 0 var(--cyan),0 0 16px rgba(79,227,227,.12); }
+  .navitem .ic { width:18px; text-align:center; filter:drop-shadow(0 0 4px rgba(79,227,227,.4)); }
+  .navitem .badge { margin-left:auto; font-size:10px; background:rgba(79,227,227,.12); color:var(--cyan);
+    padding:1px 7px; border-radius:3px; border:1px solid rgba(79,227,227,.25); }
+  .nav-foot { margin-top:auto; font-size:10px; color:var(--dim); padding:10px 12px; line-height:1.7;
+    font-family:var(--mono); letter-spacing:.5px; text-transform:uppercase; border-top:1px solid var(--border); }
+  /* Main */
+  main { grid-area:main; overflow-y:auto; padding:22px 26px; }
+  .view { display:none; }
+  .view.active { display:block; animation:fade .25s ease; }
+  @keyframes fade { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:none} }
+  h2.title { font-size:18px; margin-bottom:4px; font-family:var(--mono); letter-spacing:1.5px;
+    text-transform:uppercase; color:#eafeff; text-shadow:0 0 14px rgba(79,227,227,.3); }
+  h2.title::before { content:'// '; color:var(--cyan); }
+  .subtitle { color:var(--muted); font-size:12px; margin-bottom:18px; font-family:var(--mono); letter-spacing:.3px; }
+  /* Cards / grid */
+  .grid { display:grid; gap:14px; }
+  .cards { grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); }
+  .card { position:relative; background:linear-gradient(160deg,rgba(12,40,52,.7),rgba(7,24,32,.72));
+    border:1px solid rgba(79,227,227,.2); border-radius:8px; padding:16px; backdrop-filter:blur(8px);
+    box-shadow:0 8px 30px rgba(0,0,0,.45),inset 0 0 30px rgba(79,227,227,.03); }
+  .card::before,.card::after { content:''; position:absolute; width:10px; height:10px; border:1.5px solid var(--cyan); opacity:.6; }
+  .card::before { top:-1px; left:-1px; border-right:none; border-bottom:none; }
+  .card::after { bottom:-1px; right:-1px; border-left:none; border-top:none; }
+  .stat .k { font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; font-family:var(--mono); }
+  .stat .v { font-size:30px; font-weight:700; margin-top:6px; color:#eafeff; font-family:var(--mono);
+    text-shadow:0 0 16px rgba(79,227,227,.4); }
+  .stat .v small { font-size:12px; color:var(--muted); font-weight:400; }
+  /* Now card */
+  .now { position:relative; background:linear-gradient(120deg,rgba(14,46,59,.85),rgba(8,26,34,.85));
+    border:1px solid rgba(79,227,227,.28); border-radius:10px; padding:18px 22px; margin-bottom:16px;
+    display:flex; align-items:center; gap:18px; box-shadow:0 0 30px rgba(79,227,227,.08),inset 0 0 40px rgba(79,227,227,.04); }
+  .now .spin { width:40px; height:40px; border-radius:50%; border:2px solid rgba(79,227,227,.15);
+    border-top-color:var(--cyan); animation:rot 1s linear infinite; flex-shrink:0; box-shadow:0 0 18px rgba(79,227,227,.4); }
+  .now.idle .spin { animation:rot 6s linear infinite; border-top-color:var(--green); box-shadow:0 0 14px rgba(79,224,138,.4); }
+  @keyframes rot { to{transform:rotate(360deg)} }
+  .now .nlabel { font-size:10px; color:var(--cyan); text-transform:uppercase; letter-spacing:1.5px; font-family:var(--mono); }
+  .now .nmain { font-size:16px; font-weight:600; margin-top:4px; color:#eafeff; }
+  .now .nmeta { font-size:11px; color:var(--muted); margin-top:5px; font-family:var(--mono); }
+  /* Feed */
+  .feed { display:flex; flex-direction:column; gap:0; max-height:420px; overflow-y:auto; font-family:var(--mono); }
+  .ev { display:flex; gap:11px; padding:8px 4px; border-bottom:1px solid rgba(79,227,227,.08); font-size:12px; align-items:flex-start; }
+  .ev:last-child { border-bottom:none; }
+  .ev .tag { font-size:9px; font-weight:700; text-transform:uppercase; padding:2px 7px; border-radius:3px;
+    flex-shrink:0; letter-spacing:.5px; min-width:58px; text-align:center; border:1px solid transparent; }
+  .tag.turn{background:rgba(79,180,255,.12);color:#79b8ff;border-color:rgba(79,180,255,.3)}
+  .tag.route{background:rgba(197,139,255,.12);color:#c58bff;border-color:rgba(197,139,255,.3)}
+  .tag.agent{background:rgba(79,224,138,.12);color:#4fe08a;border-color:rgba(79,224,138,.3)}
+  .tag.log{background:rgba(111,154,163,.1);color:#8fb3ba}
+  .tag.answer{background:rgba(79,227,227,.12);color:#4fe3e3;border-color:rgba(79,227,227,.3)}
+  .tag.error{background:rgba(255,92,106,.14);color:#ff8088;border-color:rgba(255,92,106,.35)}
+  .tag.system{background:rgba(255,202,77,.12);color:#ffca4d;border-color:rgba(255,202,77,.3)}
+  .tag.chain{background:rgba(197,139,255,.12);color:#c58bff}
+  .ev .etext { flex:1; word-break:break-word; color:var(--text); }
+  .ev .ets { color:var(--dim); font-size:10px; flex-shrink:0; }
+  .ev .lvl { color:var(--dim); }
+  /* Agents grid */
+  .agrid { grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); }
+  .agent { position:relative; background:linear-gradient(160deg,rgba(12,40,52,.7),rgba(7,24,32,.72));
+    border:1px solid rgba(79,227,227,.2); border-radius:8px; padding:15px; display:flex; flex-direction:column;
+    gap:8px; backdrop-filter:blur(8px); transition:.18s; }
+  .agent:hover { border-color:rgba(79,227,227,.5); box-shadow:0 0 22px rgba(79,227,227,.15); transform:translateY(-2px); }
+  .agent .ahead { display:flex; align-items:center; gap:10px; }
+  .agent .aemoji { font-size:22px; filter:drop-shadow(0 0 6px rgba(79,227,227,.5)); }
+  .agent .atitle { font-weight:600; font-size:14px; font-family:var(--mono); letter-spacing:.5px; color:#eafeff; }
+  .agent .adesc { font-size:12px; color:var(--muted); line-height:1.5; flex:1; }
+  .agent .afoot { display:flex; align-items:center; gap:8px; font-size:10px; color:var(--muted); font-family:var(--mono); text-transform:uppercase; letter-spacing:.5px; }
+  .agent .astatus { display:flex; align-items:center; gap:5px; }
+  .agent .runs { margin-left:auto; background:rgba(79,227,227,.08); border:1px solid rgba(79,227,227,.2);
+    padding:2px 8px; border-radius:3px; color:var(--cyan); }
+  .try { cursor:pointer; color:var(--cyan); font-size:10px; text-transform:uppercase; letter-spacing:.5px; }
+  .try:hover { text-shadow:0 0 8px var(--cyan); }
+  /* Tasks */
+  .task { display:flex; align-items:center; gap:12px; padding:12px 15px;
+    background:linear-gradient(160deg,rgba(12,40,52,.6),rgba(7,24,32,.62));
+    border:1px solid rgba(79,227,227,.16); border-radius:6px; margin-bottom:8px; transition:.15s; }
+  .task:hover { border-color:rgba(79,227,227,.4); }
+  .task .tw { font-size:11px; color:var(--cyan); background:rgba(79,227,227,.08); padding:3px 9px;
+    border-radius:3px; border:1px solid rgba(79,227,227,.25); white-space:nowrap; font-family:var(--mono); }
+  .task .tp { flex:1; font-size:13.5px; }
+  .task .del { color:var(--red); cursor:pointer; font-size:15px; opacity:.6; }
+  .task .del:hover { opacity:1; text-shadow:0 0 8px var(--red); }
+  .addrow { display:flex; gap:8px; margin-bottom:18px; }
+  .addrow input { flex:1; background:rgba(7,24,32,.8); border:1px solid var(--border); color:var(--text);
+    border-radius:6px; padding:11px 14px; font-size:13px; font-family:var(--mono); }
+  .addrow input:focus { outline:none; border-color:var(--cyan); box-shadow:0 0 14px rgba(79,227,227,.2); }
+  /* Logs */
+  .logbar { display:flex; gap:10px; align-items:center; margin-bottom:12px; }
+  pre.logbox { background:rgba(3,12,16,.9); border:1px solid var(--border); border-radius:8px; padding:14px 16px;
+    font-family:var(--mono); font-size:11.5px; line-height:1.6; overflow:auto; max-height:calc(100vh - 200px);
+    white-space:pre-wrap; word-break:break-word; color:#9fdfe4; box-shadow:inset 0 0 40px rgba(79,227,227,.04); }
+  .logbox .lw{color:var(--amber)} .logbox .le{color:var(--red)} .logbox .li{color:var(--dim)}
+  /* Chat */
+  #chatview { display:none; flex-direction:column; height:calc(100vh - 96px); }
+  #chatview.active { display:flex; }
+  #chat { flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:13px; padding:6px 2px 16px; }
+  .msg { max-width:80%; padding:11px 15px; border-radius:10px; line-height:1.55; white-space:pre-wrap;
+    word-wrap:break-word; font-size:14px; }
+  .msg.you { align-self:flex-end; background:linear-gradient(160deg,#0e6b78,#0a4a54); color:#eafeff;
+    border:1px solid rgba(79,227,227,.4); border-bottom-right-radius:3px; box-shadow:0 0 16px rgba(79,227,227,.15); }
+  .msg.kian { align-self:flex-start; background:linear-gradient(160deg,rgba(12,40,52,.8),rgba(7,24,32,.8));
+    border:1px solid rgba(79,227,227,.2); border-bottom-left-radius:3px; }
+  .msg .route { font-size:10px; color:var(--cyan); margin-top:6px; font-family:var(--mono); text-transform:uppercase; letter-spacing:.5px; }
+  .msg a { color:var(--cyan); }
+  .typing { align-self:flex-start; color:var(--cyan); font-size:12px; font-family:var(--mono); animation:pulse 1.2s infinite; }
+  .composer { display:flex; gap:8px; align-items:flex-end; padding-top:12px; border-top:1px solid var(--border); }
+  #input { flex:1; background:rgba(7,24,32,.85); border:1px solid var(--border); color:var(--text);
+    border-radius:8px; padding:12px 14px; font-size:14px; resize:none; font-family:inherit; max-height:120px; }
+  #input:focus { outline:none; border-color:var(--cyan); box-shadow:0 0 16px rgba(79,227,227,.2); }
+  .icon { background:rgba(8,32,43,.8); border:1px solid var(--border); color:var(--text); width:44px; height:44px;
+    border-radius:8px; cursor:pointer; font-size:18px; display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:.15s; }
+  .icon:hover { border-color:var(--cyan); box-shadow:0 0 12px rgba(79,227,227,.25); }
+  .icon.active { background:var(--accent2); color:var(--cyan); border-color:var(--cyan); box-shadow:0 0 14px rgba(79,227,227,.4); }
+  .icon.send { background:linear-gradient(160deg,var(--accent2),#0a4a54); border-color:var(--cyan); color:var(--cyan); }
+  #file { display:none; }
+  .empty { color:var(--dim); font-size:12px; padding:24px; text-align:center; font-family:var(--mono); }
+  .sectlabel { font-size:11px; text-transform:uppercase; letter-spacing:1.5px; color:var(--cyan);
+    margin:24px 0 10px; font-weight:700; font-family:var(--mono); }
+  .sectlabel::before { content:'// '; opacity:.6; }
+  .bars { display:flex; flex-direction:column; gap:8px; }
+  .bar { display:flex; align-items:center; gap:10px; font-size:12px; font-family:var(--mono); }
+  .bar .bl { width:110px; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; }
+  .bar .bt { flex:1; height:7px; background:rgba(79,227,227,.06); border-radius:4px; overflow:hidden; border:1px solid rgba(79,227,227,.12); }
+  .bar .bf { height:100%; background:linear-gradient(90deg,var(--cyan),var(--pink)); border-radius:4px; box-shadow:0 0 10px rgba(79,227,227,.5); }
+  .bar .bv { width:34px; text-align:right; color:var(--cyan); }
+  ::-webkit-scrollbar { width:9px; height:9px; }
+  ::-webkit-scrollbar-track { background:transparent; }
+  ::-webkit-scrollbar-thumb { background:rgba(79,227,227,.2); border-radius:5px; }
+  ::-webkit-scrollbar-thumb:hover { background:rgba(79,227,227,.4); }
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="logo">◆</span> KIAN</div>
+    <div class="pill"><span class="dot busy" id="live-dot"></span><span id="live-text">connecting…</span></div>
+    <div class="spacer"></div>
+    <div class="pill" id="uptime-pill">uptime —</div>
+    <div class="pill" id="chrome-pill" style="cursor:pointer" onclick="launchChrome()"
+         title="KIAN automation Chrome (for email attach + job apply). Click to launch.">
+      <span class="dot off" id="chrome-dot"></span><span id="chrome-text">chrome</span>
+    </div>
+    <select id="model-picker" title="Planner model"><option>models…</option></select>
+    <div class="pill"><span class="dot" id="ollama-dot"></span><span id="ollama-text">ollama</span></div>
+    <button class="btn" onclick="quitKian()" title="Stop KIAN completely"
+      style="border-color:var(--red);color:var(--red)">⏻ Quit</button>
+  </header>
+
+  <nav>
+    <div class="navitem active" data-view="overview"><span class="ic">📊</span> Overview</div>
+    <div class="navitem" data-view="chat"><span class="ic">💬</span> Chat</div>
+    <div class="navitem" data-view="agents"><span class="ic">🤖</span> Agents <span class="badge" id="nb-agents">0</span></div>
+    <div class="navitem" data-view="tasks"><span class="ic">⏰</span> Daily Tasks <span class="badge" id="nb-tasks">0</span></div>
+    <div class="navitem" data-view="logs"><span class="ic">📜</span> Logs</div>
+    <div class="navitem" data-view="jobs"><span class="ic">💼</span> Jobs</div>
+    <div class="navitem" data-view="connections"><span class="ic">🔌</span> Connections</div>
+    <div class="navitem" data-view="memory"><span class="ic">🧠</span> Memory</div>
+    <div class="nav-foot">
+      Local-only · Ollama<br>
+      Session <span id="session-id">—</span><br>
+      <span id="lang-pref">en</span>
+    </div>
+  </nav>
+
+  <main>
+    <!-- OVERVIEW -->
+    <section class="view active" id="overview">
+      <h2 class="title">Control Center</h2>
+      <div class="subtitle">Live view of what KIAN is doing right now.</div>
+
+      <div class="now idle" id="now-card">
+        <div class="spin"></div>
+        <div>
+          <div class="nlabel" id="now-label">Status</div>
+          <div class="nmain" id="now-main">Idle — waiting for a request</div>
+          <div class="nmeta" id="now-meta"></div>
+        </div>
+      </div>
+
+      <div class="grid cards" id="stat-cards"></div>
+
+      <div class="sectlabel">Live Activity</div>
+      <div class="card"><div class="feed" id="feed"><div class="empty">Waiting for activity…</div></div></div>
+
+      <div class="sectlabel">Agents</div>
+      <div class="grid cards" id="ov-agents"></div>
+
+      <div class="sectlabel">Recent Memory</div>
+      <div class="card"><div class="feed" id="ov-memory" style="max-height:200px"></div></div>
+    </section>
+
+    <!-- CHAT -->
+    <section class="view" id="chatview">
+      <div style="display:flex;align-items:center;gap:10px;padding:2px 2px 10px;border-bottom:1px solid var(--border);margin-bottom:10px">
+        <span style="font-weight:600;font-size:14px">Conversation</span>
+        <span style="flex:1"></span>
+        <button class="btn" onclick="togglePastChats()" title="Reopen a past conversation">🕘 Past chats</button>
+        <button class="btn" onclick="newChat()" title="Clear this conversation (keeps long-term memory)">🗑 New chat</button>
+      </div>
+      <div id="past-chats" style="display:none;background:var(--panel);border:1px solid var(--border);
+        border-radius:10px;padding:8px;margin-bottom:10px;max-height:220px;overflow-y:auto"></div>
+      <div id="chat"><div class="msg kian">Hey there 👋 Type, talk, or drop a file. What do you need?</div></div>
+      <div id="attach-chip" style="display:none;align-items:center;gap:8px;margin-bottom:8px;
+        background:var(--panel);border:1px solid var(--border);border-radius:9px;padding:7px 11px;
+        font-size:13px;align-self:flex-start;max-width:100%">
+        <span>📎</span><span id="attach-name" style="color:var(--text)"></span>
+        <span onclick="clearAttach()" style="cursor:pointer;color:var(--red);margin-left:4px">✕</span>
+      </div>
+      <div class="composer">
+        <button class="icon" title="Attach a file" onclick="document.getElementById('file').click()">📎</button>
+        <input type="file" id="file" accept=".pdf,.csv,.txt,.md,.json,.docx,.png,.jpg,.jpeg,.gif,.webp,.mp4,.mov" onchange="attachFile(this.files[0])">
+        <textarea id="input" rows="1" placeholder="Message KIAN…"
+          onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();send()}"></textarea>
+        <button class="icon" id="speaker" title="Read replies aloud (off)" onclick="toggleSpeaker()">🔈</button>
+        <button class="icon" id="mic" title="Voice input" onclick="toggleMic()">🎤</button>
+        <button class="icon send" title="Send" onclick="send()">➤</button>
+      </div>
+    </section>
+
+    <!-- AGENTS -->
+    <section class="view" id="agents">
+      <h2 class="title">Agents</h2>
+      <div class="subtitle">Every specialist KIAN can route to. Click “test” to run one.</div>
+      <div class="grid agrid" id="agent-grid"></div>
+    </section>
+
+    <!-- TASKS -->
+    <section class="view" id="tasks">
+      <h2 class="title">Daily Tasks</h2>
+      <div class="subtitle">Recurring jobs KIAN runs on a schedule (macOS launchd).</div>
+      <div class="addrow">
+        <input id="task-input" placeholder='e.g. "every weekday at 9am run daily smoke"'
+          onkeydown="if(event.key==='Enter')addTask()">
+        <button class="btn primary" onclick="addTask()">+ Schedule</button>
+      </div>
+      <div id="task-list"></div>
+    </section>
+
+    <!-- LOGS -->
+    <section class="view" id="logs">
+      <h2 class="title">Logs</h2>
+      <div class="subtitle">Live tail of KIAN's log files.</div>
+      <div class="logbar">
+        <select id="log-file"></select>
+        <label style="font-size:12px;color:var(--muted)"><input type="checkbox" id="log-follow" checked> follow</label>
+        <span style="flex:1"></span>
+        <button class="btn" onclick="clearLog()">🗑 clear log</button>
+        <span class="pill" id="log-info">—</span>
+      </div>
+      <pre class="logbox" id="logbox">loading…</pre>
+    </section>
+
+    <!-- JOBS -->
+    <section class="view" id="jobs">
+      <h2 class="title">Job Pipeline</h2>
+      <div class="subtitle">KIAN's search + the kian-jobs deep-dive workflow (fetch JD → score → tailor → PDF → apply), in one place.</div>
+      <div class="logbar">
+        <span class="pill" id="jd-status"><span class="dot busy"></span> checking…</span>
+        <button class="btn primary" id="jd-launch" onclick="launchJobsDash()" style="display:none">▶ Launch deep-dive dashboard</button>
+        <a class="btn" id="jd-open" target="_blank" href="#" style="display:none">↗ open full tab</a>
+        <span style="flex:1"></span>
+        <button class="btn" onclick="switchTo('chat');$('#input').value='find data analyst jobs in New Jersey';send()">＋ New search via KIAN</button>
+      </div>
+      <div id="jd-frame-wrap" style="display:none">
+        <iframe id="jd-frame" title="kian-jobs deep-dive dashboard"
+          style="width:100%;height:calc(100vh - 210px);border:1px solid var(--border);border-radius:12px;background:#fff"></iframe>
+      </div>
+      <div id="jobs-native">
+        <div class="grid cards" id="job-counts"></div>
+        <div class="sectlabel">Pending (KIAN tracker)</div>
+        <div id="job-list"></div>
+      </div>
+    </section>
+
+    <!-- CONNECTIONS -->
+    <section class="view" id="connections">
+      <h2 class="title">Connections</h2>
+      <div class="subtitle">Connect apps the reliable way — free API tokens, not browser automation. No anti-bot walls.</div>
+      <div class="card" style="max-width:640px">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+          <span style="font-size:22px">✉️</span>
+          <div><div class="atitle" style="font-family:var(--mono)">Gmail</div>
+          <div class="adesc">Send real email from KIAN via SMTP + a free App Password.</div></div>
+          <span class="pill" id="gmail-status" style="margin-left:auto">—</span>
+        </div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:10px;font-family:var(--mono)">
+          Get a 16-char App Password: myaccount.google.com → Security → 2-Step Verification → App passwords.
+        </div>
+        <div class="addrow"><input id="gmail-addr" placeholder="your@gmail.com"></div>
+        <div class="addrow">
+          <input id="gmail-pw" placeholder="16-char App Password (xxxx xxxx xxxx xxxx)">
+          <button class="btn primary" onclick="saveGmail()">Connect</button>
+          <button class="btn" onclick="testGmail()">Test</button>
+        </div>
+        <div id="gmail-msg" style="font-size:12px;color:var(--cyan);font-family:var(--mono)"></div>
+      </div>
+      <div class="card" style="max-width:640px;margin-top:14px">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+          <span style="font-size:22px">✈️</span>
+          <div><div class="atitle" style="font-family:var(--mono)">Telegram</div>
+          <div class="adesc">KIAN messages your phone — digests, alerts, replies. Free bot token.</div></div>
+          <span class="pill" id="tg-status" style="margin-left:auto">—</span>
+        </div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:10px;font-family:var(--mono)">
+          1) In Telegram, message <b>@BotFather</b> → /newbot → copy the token. 2) Send YOUR new bot any message. 3) Paste token &amp; Connect.
+        </div>
+        <div class="addrow">
+          <input id="tg-token" placeholder="bot token (123456:ABC-DEF...)">
+          <button class="btn primary" onclick="saveTelegram()">Connect</button>
+          <button class="btn" onclick="testTelegram()">Test</button>
+        </div>
+        <div id="tg-msg" style="font-size:12px;color:var(--cyan);font-family:var(--mono)"></div>
+      </div>
+      <div class="sectlabel">More connectors</div>
+      <div class="grid agrid">
+        <div class="agent" style="opacity:.5"><div class="ahead"><span class="aemoji">📅</span><span class="atitle">Calendar</span></div><div class="adesc">Google Calendar API (OAuth). Coming next.</div></div>
+        <div class="agent" style="opacity:.5"><div class="ahead"><span class="aemoji">🗂️</span><span class="atitle">Notion</span></div><div class="adesc">Free integration token. Coming next.</div></div>
+      </div>
+    </section>
+
+    <!-- MEMORY -->
+    <section class="view" id="memory">
+      <h2 class="title">Memory</h2>
+      <div class="subtitle">Long-term facts KIAN has stored and recent conversation.</div>
+      <div class="logbar"><span style="flex:1"></span>
+        <button class="btn" onclick="clearFacts()">🗑 clear facts</button></div>
+      <div class="sectlabel">Facts</div>
+      <div id="fact-list"></div>
+      <div class="sectlabel">Recent Messages</div>
+      <div id="msg-list"></div>
+    </section>
+  </main>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const linkify = s => esc(s).replace(/(https?:\/\/[^\s]+)/g,'<a href="$1" target="_blank">$1</a>');
+const ago = ts => { const d=Date.now()/1000-ts; if(d<60)return Math.floor(d)+'s';
+  if(d<3600)return Math.floor(d/60)+'m'; if(d<86400)return Math.floor(d/3600)+'h'; return Math.floor(d/86400)+'d'; };
+const clock = ts => new Date(ts*1000).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+
+let activeView = 'overview';
+document.querySelectorAll('.navitem').forEach(n => n.onclick = () => {
+  document.querySelectorAll('.navitem').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
+  n.classList.add('active');
+  activeView = n.dataset.view;
+  document.getElementById(activeView==='chat'?'chatview':activeView).classList.add('active');
+  if(activeView==='agents')loadAgents();
+  if(activeView==='connections')loadConnections();
+  if(activeView==='tasks')loadTasks();
+  if(activeView==='logs')loadLogs(true);
+  if(activeView==='jobs')loadJobs();
+  if(activeView==='memory')loadMemory();
+});
+
+// ---- Live status + activity ----
+let lastEventId = 0, ollamaMisses = 0;
+async function poll() {
+  try {
+    const s = await (await fetch('/api/status')).json();
+    // ollama — debounce transient ping timeouts (needs 2 misses to show offline)
+    if (s.ollama) ollamaMisses = 0; else ollamaMisses++;
+    const off = ollamaMisses >= 2;
+    $('#ollama-dot').className = 'dot' + (off?' off':'');
+    $('#ollama-text').textContent = off?'ollama offline':'ollama online';
+    $('#session-id').textContent = (s.session||'').slice(0,8);
+    $('#lang-pref').textContent = 'lang: ' + (s.lang_pref?.lang||'en');
+    $('#uptime-pill').textContent = 'uptime ' + fmtUp(s.uptime_seconds);
+    $('#nb-agents').textContent = s.agents_enabled;
+    // now card
+    const nc = $('#now-card');
+    if (s.current) {
+      nc.classList.remove('idle');
+      $('#now-label').textContent = 'Working on';
+      $('#now-main').textContent = (s.current.text||'').slice(0,90) || 'processing…';
+      let meta = [];
+      if(s.current.route) meta.push('route: '+s.current.route);
+      if(s.current.agent) meta.push('agent: '+s.current.agent);
+      $('#now-meta').textContent = meta.join('  ·  ');
+      $('#live-dot').className='dot busy'; $('#live-text').textContent='working';
+    } else {
+      nc.classList.add('idle');
+      $('#now-label').textContent='Status';
+      $('#now-main').textContent='Idle — waiting for a request';
+      $('#now-meta').textContent='';
+      $('#live-dot').className='dot'; $('#live-text').textContent='live';
+    }
+  } catch(e){ $('#live-dot').className='dot off'; $('#live-text').textContent='offline'; }
+
+  try {
+    const a = await (await fetch('/api/activity?since='+lastEventId)).json();
+    if (a.events.length) { a.events.forEach(pushEvent); lastEventId = a.latest; }
+  } catch(e){}
+
+  try {
+    const c = await (await fetch('/api/chrome/status')).json();
+    $('#chrome-dot').className = 'dot' + (c.up?'':' off');
+    $('#chrome-text').textContent = c.up ? 'chrome ready' : 'launch chrome';
+  } catch(e){}
+}
+async function quitKian(){
+  if(!confirm('Stop KIAN completely? It won\'t auto-restart. Reopen with ./run.sh or KIAN.command.'))return;
+  try{
+    const r=await (await fetch('/api/quit',{method:'POST'})).json();
+    document.body.innerHTML='<div style="display:flex;height:100vh;align-items:center;justify-content:center;'+
+      'font-family:ui-monospace,monospace;color:#ff5c6a;font-size:18px;letter-spacing:1px">⏻ KIAN stopped. '+
+      'Reopen with ./run.sh or KIAN.command.</div>';
+  }catch(e){ document.body.innerHTML='<div style="padding:40px;color:#ff5c6a">KIAN stopped.</div>'; }
+}
+async function launchChrome(){
+  const t=$('#chrome-text'); if(t.textContent==='ready')return;
+  t.textContent='launching…';
+  try{
+    const r = await (await fetch('/api/chrome/launch',{method:'POST'})).json();
+    if(!r.ok) alert('Could not launch KIAN Chrome: '+(r.error||'unknown')+
+      '\\n\\nSign into Gmail/LinkedIn in that window once it opens.');
+    else if(!r.already) alert('KIAN Chrome launched. Sign into Gmail (and LinkedIn) '+
+      'in that window once — it persists. Then retry your email/apply.');
+  }catch(e){ alert('Error: '+e); }
+}
+function fmtUp(s){ if(s<60)return s+'s'; if(s<3600)return Math.floor(s/60)+'m'; const h=Math.floor(s/3600);return h+'h '+Math.floor((s%3600)/60)+'m'; }
+
+const feed = $('#feed');
+function pushEvent(ev){
+  if(feed.querySelector('.empty')) feed.innerHTML='';
+  const div=document.createElement('div'); div.className='ev';
+  let txt = ev.message||'';
+  if(ev.kind==='log') txt = `<span class="lvl">[${ev.logger?.replace('kian.','')||''}]</span> ${esc(ev.message)}`;
+  else txt = esc(txt);
+  div.innerHTML = `<span class="tag ${ev.kind}">${ev.kind}</span><span class="etext">${txt}</span><span class="ets">${clock(ev.ts)}</span>`;
+  feed.appendChild(div);
+  while(feed.children.length>200) feed.removeChild(feed.firstChild);
+  feed.scrollTop = feed.scrollHeight;
+}
+
+// ---- Stats ----
+async function loadStats(){
+  try{
+    const s = await (await fetch('/api/stats')).json();
+    const cards=[
+      ['Messages',s.messages,''],['You said',s.user_msgs,''],
+      ['KIAN replied',s.assistant_msgs,''],['Facts stored',s.facts,''],
+      ['Health logs',s.health_logs,''],['Routes used',Object.keys(s.routes||{}).length,'agents'],
+    ];
+    $('#stat-cards').innerHTML = cards.map(([k,v,u])=>
+      `<div class="card stat"><div class="k">${k}</div><div class="v">${v}<small> ${u}</small></div></div>`).join('');
+  }catch(e){}
+}
+
+// ---- Overview: agents + memory panels (consolidated) ----
+async function loadOverviewExtras(){
+  try{
+    const a=await (await fetch('/api/agents')).json();
+    $('#ov-agents').innerHTML = a.agents.slice(0,9).map(x=>`
+      <div class="card stat" style="cursor:pointer" onclick="switchTo('agents')">
+        <div class="k">${x.icon} ${esc(x.title)}</div>
+        <div class="v" style="font-size:22px">${x.runs}<small> runs</small></div>
+      </div>`).join('');
+  }catch(e){}
+  try{
+    const f=await (await fetch('/api/facts?limit=6')).json();
+    $('#ov-memory').innerHTML = f.facts.length? f.facts.map(x=>`
+      <div class="ev"><span class="tag agent">${esc(x.kind)}</span>
+      <span class="etext">${esc((x.text||'').slice(0,100))}</span></div>`).join('')
+      : '<div class="empty">No facts stored yet.</div>';
+  }catch(e){}
+}
+
+// ---- Agents ----
+async function loadAgents(){
+  const d = await (await fetch('/api/agents')).json();
+  $('#agent-grid').innerHTML = d.agents.map(a=>`
+    <div class="card agent">
+      <div class="ahead"><span class="aemoji">${a.icon}</span><span class="atitle">${a.title}</span></div>
+      <div class="adesc">${esc(a.description)}</div>
+      <div class="afoot">
+        <span class="astatus"><span class="dot${a.enabled?'':' off'}"></span>${a.enabled?'enabled':'off'}</span>
+        <span class="try" onclick="testAgent('${a.key}','${esc(a.title)}')">test →</span>
+        <span class="runs">${a.runs} runs</span>
+      </div>
+    </div>`).join('');
+}
+function testAgent(key,title){
+  const prompts={research:'research the latest on local LLMs',jobs:'find data analyst jobs in New Jersey',
+    calendar:"what's on my calendar",health:'log that I walked 8000 steps',finance:'what is the S&P 500 today',
+    scheduler:'list my schedules',journal:'journal: productive day building the dashboard',
+    deep_research:'deep dive on retrieval augmented generation'};
+  const p = prompts[key] || ('use the '+title+' agent');
+  switchTo('chat'); $('#input').value=p; send();
+}
+function switchTo(v){ document.querySelector(`.navitem[data-view="${v}"]`).click(); }
+
+// ---- Connections ----
+async function loadConnections(){
+  try{
+    const s=await (await fetch('/api/connections')).json();
+    const g=s.gmail||{};
+    $('#gmail-status').innerHTML = g.configured
+      ? '<span class="dot"></span> connected' : '<span class="dot off"></span> not connected';
+    if(g.address && !$('#gmail-addr').value) $('#gmail-addr').value=g.address;
+    const t=s.telegram||{};
+    $('#tg-status').innerHTML = t.configured
+      ? '<span class="dot"></span> connected'+(t.bot?' @'+t.bot:'') : '<span class="dot off"></span> not connected';
+  }catch(e){}
+}
+async function saveTelegram(){
+  const token=$('#tg-token').value.trim(); const msg=$('#tg-msg');
+  msg.style.color='var(--cyan)'; msg.textContent='connecting…';
+  const r=await (await fetch('/api/connections/telegram',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({token})})).json();
+  if(r.ok){ msg.textContent='✅ connected to @'+r.bot+'. Hit Test.'; loadConnections(); }
+  else { msg.style.color='var(--red)'; msg.textContent='✕ '+(r.error||'failed'); }
+}
+async function testTelegram(){
+  const msg=$('#tg-msg'); msg.style.color='var(--cyan)'; msg.textContent='sending…';
+  const r=await (await fetch('/api/connections/telegram/test',{method:'POST'})).json();
+  msg.style.color=r.ok?'var(--cyan)':'var(--red)';
+  msg.textContent=r.ok?'✅ Sent — check Telegram.':'✕ '+(r.error||'failed');
+}
+async function saveGmail(){
+  const address=$('#gmail-addr').value.trim(), app_password=$('#gmail-pw').value.trim();
+  const msg=$('#gmail-msg'); msg.style.color='var(--cyan)'; msg.textContent='connecting…';
+  const r=await (await fetch('/api/connections/gmail',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({address,app_password})})).json();
+  if(r.ok){ msg.textContent='✅ connected. Hit Test to send yourself a test email.'; loadConnections(); }
+  else { msg.style.color='var(--red)'; msg.textContent='✕ '+(r.error||'failed'); }
+}
+async function testGmail(){
+  const msg=$('#gmail-msg'); msg.style.color='var(--cyan)'; msg.textContent='sending test…';
+  const r=await (await fetch('/api/connections/gmail/test',{method:'POST'})).json();
+  if(r.ok){ msg.textContent='✅ Test email sent — check your inbox.'; }
+  else { msg.style.color='var(--red)'; msg.textContent='✕ '+(r.error||'failed'); }
+}
+
+// ---- Autopilot ----
+const AP_STATUS_COLORS={queued:'var(--cyan)',prepared:'var(--amber)',applied:'var(--green)',skipped:'var(--dim)',rejected:'var(--red)'};
+async function loadAutopilot(){
+  try{
+    const cfg=await (await fetch('/api/autopilot/config')).json();
+    if(!$('#ap-roles').value) $('#ap-roles').value=(cfg.roles||[]).join(', ');
+  }catch(e){}
+  const d=await (await fetch('/api/autopilot/queue')).json();
+  const c=d.counts||{};
+  $('#nb-queue').textContent=c.queued||0;
+  $('#ap-counts').textContent=Object.entries(c).map(([k,v])=>`${k}:${v}`).join('  ·  ')||'empty';
+  const jobs=d.jobs||[];
+  $('#ap-queue').innerHTML = jobs.length? jobs.map(j=>`
+    <div class="task">
+      <span class="tw" style="color:${AP_STATUS_COLORS[j.status]||'var(--cyan)'}">${j.score??'–'}</span>
+      <span class="tp"><b>${esc(j.title||'?')}</b> — ${esc(j.company||'')}
+        <span style="color:var(--dim);font-size:11px">${esc(j.source||'')} · ${esc(j.status)}</span>
+        ${j.url?`<a href="${esc(j.url)}" target="_blank" style="color:var(--cyan)"> ↗ open</a>`:''}</span>
+      <span class="try" onclick="apStatus('${esc(j.url)}','applied')">✓ applied</span>
+      <span class="try" style="color:var(--dim)" onclick="apStatus('${esc(j.url)}','skipped')">✕ skip</span>
+    </div>`).join('') : '<div class="empty">Queue empty — run a cycle.</div>';
+}
+async function runAutopilot(){
+  const b=$('#ap-run'); b.textContent='⏳ hunting…'; b.disabled=true;
+  try{
+    const r=await (await fetch('/api/autopilot/run',{method:'POST'})).json();
+    if(r.ok) await loadAutopilot();
+    else alert('Autopilot error: '+(r.error||'unknown'));
+  }catch(e){ alert('Error: '+e); }
+  b.textContent='▶ Run cycle now'; b.disabled=false;
+}
+async function apStatus(url,status){
+  await fetch('/api/autopilot/status',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({url,status})});
+  loadAutopilot();
+}
+async function saveRoles(){
+  const roles=$('#ap-roles').value.split(',').map(s=>s.trim()).filter(Boolean);
+  await fetch('/api/autopilot/config',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({roles})});
+  alert('Saved roles: '+roles.join(', '));
+}
+async function scheduleAutopilot(){
+  const r=await (await fetch('/api/tasks',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({text:'every day at 9am run autopilot'})})).json();
+  alert(r.ok?'Scheduled: autopilot runs every day at 9am.':'Could not schedule: '+(r.error||''));
+}
+
+// ---- Tasks ----
+async function loadTasks(){
+  const d = await (await fetch('/api/tasks')).json();
+  $('#nb-tasks').textContent = d.tasks.length;
+  $('#task-list').innerHTML = d.tasks.length ? d.tasks.map(t=>`
+    <div class="task"><span class="tw">${esc(t.when||'—')}</span>
+      <span class="tp">${esc(t.prompt||t.label)}</span>
+      <span class="del" title="Remove" onclick="delTask('${esc(t.label)}')">✕</span></div>`).join('')
+    : '<div class="empty">No scheduled tasks yet. Add one above.</div>';
+}
+async function addTask(){
+  const inp=$('#task-input'); const text=inp.value.trim(); if(!text)return;
+  inp.value='';
+  const r = await (await fetch('/api/tasks',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({text})})).json();
+  if(!r.ok) alert('Could not schedule: '+(r.error||'unparseable'));
+  loadTasks();
+}
+async function delTask(label){
+  if(!confirm('Remove task "'+label+'"?'))return;
+  await fetch('/api/tasks/'+encodeURIComponent(label),{method:'DELETE'});
+  loadTasks();
+}
+
+// ---- Logs ----
+let logFollow=true;
+async function loadLogs(reset){
+  const sel=$('#log-file');
+  const file = sel.value || 'kian.log';
+  const d = await (await fetch('/api/logs?lines=400&file='+encodeURIComponent(file))).json();
+  if(reset && d.available){
+    sel.innerHTML = d.available.map(f=>`<option${f===file?' selected':''}>${f}</option>`).join('');
+    sel.onchange=()=>loadLogs(false);
+  }
+  const box=$('#logbox');
+  box.innerHTML = (d.lines||[]).map(l=>{
+    let c=''; if(/\[ERROR\]|Error|Traceback/.test(l))c='le'; else if(/\[WARNING\]|WARN/.test(l))c='lw';
+    else if(/\[DEBUG\]/.test(l))c='li'; return `<span class="${c}">${esc(l)}</span>`;
+  }).join('\n') || '(empty)';
+  $('#log-info').textContent = (d.total||0)+' lines';
+  if($('#log-follow').checked) box.scrollTop=box.scrollHeight;
+}
+
+// ---- Jobs: embed the kian-jobs deep-dive dashboard + native summary ----
+async function loadJobs(){
+  let st={up:false,installed:false};
+  try{ st = await (await fetch('/api/jobs/dashboard/status')).json(); }catch(e){}
+  const pill=$('#jd-status'), launch=$('#jd-launch'), open=$('#jd-open'), wrap=$('#jd-frame-wrap');
+  if(st.up){
+    pill.innerHTML='<span class="dot"></span> deep-dive dashboard online';
+    launch.style.display='none';
+    open.style.display=''; open.href=st.url;
+    if($('#jd-frame').src!==st.url) $('#jd-frame').src=st.url;
+    wrap.style.display='';
+    $('#jobs-native').style.display='none';
+  } else {
+    pill.innerHTML = st.installed
+      ? '<span class="dot off"></span> deep-dive dashboard stopped'
+      : '<span class="dot off"></span> kian-jobs not found';
+    launch.style.display = st.installed ? '' : 'none';
+    open.style.display='none'; wrap.style.display='none';
+    $('#jobs-native').style.display='';
+    loadJobsNative();
+  }
+}
+let jdLaunching=false;
+async function launchJobsDash(){
+  if(jdLaunching)return; jdLaunching=true;
+  const launch=$('#jd-launch'); launch.textContent='⏳ starting…'; launch.disabled=true;
+  try{
+    const r = await (await fetch('/api/jobs/dashboard/start',{method:'POST'})).json();
+    if(r.ok){
+      // Poll until it binds (cold import can take ~15s).
+      for(let i=0;i<30;i++){
+        const st = await (await fetch('/api/jobs/dashboard/status')).json();
+        if(st.up){ await loadJobs(); break; }
+        await new Promise(res=>setTimeout(res,1500));
+      }
+    } else alert('Could not start: '+(r.error||'unknown'));
+  }catch(e){ alert('Error: '+e); }
+  launch.textContent='▶ Launch deep-dive dashboard'; launch.disabled=false; jdLaunching=false;
+}
+async function loadJobsNative(){
+  const d = await (await fetch('/api/jobs')).json();
+  const c=d.counts||{}; const keys=Object.keys(c);
+  $('#job-counts').innerHTML = keys.length? keys.map(k=>
+    `<div class="card stat"><div class="k">${k}</div><div class="v">${c[k]}</div></div>`).join('')
+    : '<div class="empty">No job tracker yet. Run a search via KIAN, or launch the deep-dive dashboard.</div>';
+  const p=d.pending||[];
+  $('#job-list').innerHTML = p.length? p.map(j=>`
+    <div class="task"><span class="tw">${esc(String(j.score||j.match_score||'—'))}</span>
+      <span class="tp"><b>${esc(j.title||j.role||'?')}</b> — ${esc(j.company||'')}
+      ${j.url?`<a href="${esc(j.url)}" target="_blank" style="color:#58a6ff"> ↗</a>`:''}</span></div>`).join('')
+    : '<div class="empty">No pending postings.</div>';
+}
+
+// ---- Clear actions ----
+async function clearLog(){
+  const file=$('#log-file').value||'kian.log';
+  if(!confirm('Clear '+file+'?'))return;
+  await fetch('/api/logs/clear',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({file})});
+  loadLogs(false);
+}
+async function clearFacts(){
+  if(!confirm('Delete all stored facts? (chat history is separate)'))return;
+  await fetch('/api/facts/clear',{method:'POST'});
+  loadMemory();
+}
+
+// ---- Memory ----
+async function loadMemory(){
+  const f = await (await fetch('/api/facts')).json();
+  $('#fact-list').innerHTML = f.facts.length? f.facts.map(x=>`
+    <div class="task"><span class="tw">${esc(x.kind)}</span><span class="tp">${esc(x.text)}</span>
+    <span style="color:var(--dim);font-size:11px">${ago(x.ts)} ago</span></div>`).join('')
+    : '<div class="empty">No facts stored yet.</div>';
+  const m = await (await fetch('/api/messages?limit=30')).json();
+  $('#msg-list').innerHTML = m.messages.length? m.messages.slice().reverse().map(x=>`
+    <div class="task"><span class="tw">${x.role==='user'?'you':'kian'}</span>
+    <span class="tp">${esc((x.content||'').slice(0,180))}</span>
+    ${x.route?`<span style="color:var(--dim);font-size:11px">${esc(x.route)}</span>`:''}</div>`).join('')
+    : '<div class="empty">No messages.</div>';
+}
+
+// ---- Chat ----
+const chat=$('#chat'), input=$('#input');
+input.addEventListener('input',()=>{input.style.height='auto';input.style.height=Math.min(input.scrollHeight,120)+'px';});
+function addMsg(text,who,route){
+  const div=document.createElement('div'); div.className='msg '+who; div.innerHTML=linkify(text);
+  if(route){const r=document.createElement('div');r.className='route';r.textContent='route: '+route;div.appendChild(r);}
+  chat.appendChild(div); chat.scrollTop=chat.scrollHeight; return div;
+}
+function showTyping(){const t=document.createElement('div');t.className='typing';t.id='typing';t.textContent='KIAN is thinking…';chat.appendChild(t);chat.scrollTop=chat.scrollHeight;}
+function hideTyping(){const t=$('#typing');if(t)t.remove();}
+let pendingFile=null;
+function attachFile(file){
+  if(!file)return; switchTo('chat');
+  pendingFile=file;
+  $('#attach-name').textContent=file.name;
+  $('#attach-chip').style.display='flex';
+  input.placeholder='Add a message about this file… (or just send)';
+  input.focus();
+}
+function clearAttach(){
+  pendingFile=null; $('#file').value='';
+  $('#attach-chip').style.display='none';
+  input.placeholder='Message KIAN…';
+}
+let pastOpen=false;
+async function togglePastChats(){
+  const box=$('#past-chats'); pastOpen=!pastOpen;
+  if(!pastOpen){ box.style.display='none'; return; }
+  box.style.display='block'; box.innerHTML='<div class="empty">loading…</div>';
+  try{
+    const d=await (await fetch('/api/conversations')).json();
+    const list=(d.conversations||[]).filter(c=>c.count>0);
+    box.innerHTML = list.length? list.map(c=>`
+      <div class="task" style="cursor:pointer;margin-bottom:6px" onclick="resumeChat('${c.session_id}')">
+        <span class="tw">${c.count}</span>
+        <span class="tp">${esc(c.title||'(untitled)')}</span>
+        <span style="color:var(--dim);font-size:11px">${ago(c.last_ts)} ago${c.session_id===d.current?' · current':''}</span>
+      </div>`).join('') : '<div class="empty">No past conversations.</div>';
+  }catch(e){ box.innerHTML='<div class="empty">Error loading.</div>'; }
+}
+async function resumeChat(sid){
+  try{
+    const d=await (await fetch('/api/conversations/resume',{method:'POST',
+      headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id:sid})})).json();
+    if(!d.ok){ alert('Could not resume: '+(d.error||'unknown')); return; }
+    chat.innerHTML='';
+    (d.messages||[]).forEach(m=>addMsg(m.content, m.role==='user'?'you':'kian', m.route));
+    $('#past-chats').style.display='none'; pastOpen=false;
+    addMsg('↩︎ Resumed — continue from here.','kian');
+  }catch(e){ alert('Error: '+e); }
+}
+async function newChat(){
+  if(!confirm('Clear this conversation? Long-term memory (facts) is kept.'))return;
+  try{ await fetch('/api/new_chat',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}); }catch(e){}
+  clearAttach();
+  chat.innerHTML='<div class="msg kian">Fresh start 👋 What do you need?</div>';
+}
+async function send(){
+  const text=input.value.trim();
+  if(!text && !pendingFile)return;
+  // File attached → send file + message together to /upload.
+  if(pendingFile){
+    const f=pendingFile, label=(text?text+' ':'')+'📎 '+f.name;
+    addMsg(label,'you'); input.value=''; input.style.height='auto';
+    const fd=new FormData(); fd.append('file',f); fd.append('prompt',text);
+    clearAttach(); showTyping();
+    try{
+      const r=await fetch('/upload',{method:'POST',body:fd}); const data=await r.json();
+      hideTyping(); addMsg(data.answer||'(uploaded)','kian',data.route);
+      if(speakOn) browserSpeak(data.answer||'');
+    }catch(e){hideTyping();addMsg('Upload error: '+e,'kian');}
+    return;
+  }
+  addMsg(text,'you'); input.value=''; input.style.height='auto'; showTyping();
+  try{
+    // TTS is handled in-browser (interruptible) — tell the server NOT to speak.
+    const r=await fetch('/ask',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({text,speak:false})});
+    const data=await r.json(); hideTyping();
+    addMsg(data.answer||'(no answer)','kian',data.route);
+    if(speakOn) browserSpeak(data.answer||'');
+  }catch(e){hideTyping();addMsg('Error: '+e,'kian');}
+}
+// ---- Voice: interruptible browser TTS + mic input ----
+let speakOn=false, recognizing=false, recognition=null;
+// Spoken words that mean "stop talking" — handled locally, never sent as a prompt.
+const STOP_WORDS=['stop','stop reading','stop talking','quiet','be quiet','shut up',
+  'cancel','silence','enough','nevermind','never mind'];
+
+function browserSpeak(text){
+  if(!('speechSynthesis' in window))return;
+  const clean=(text||'').replace(/https?:\/\/\S+/g,'link').replace(/[*_`#>]/g,'').slice(0,600);
+  if(!clean.trim())return;
+  window.speechSynthesis.cancel();               // interrupt anything in flight
+  const u=new SpeechSynthesisUtterance(clean); u.rate=1.05;
+  u.onstart=()=>$('#speaker').classList.add('active');
+  u.onend=()=>{ if(!speakOn) $('#speaker').classList.remove('active'); updateSpeakerIcon(); };
+  window.speechSynthesis.speak(u);
+}
+function stopSpeaking(){ if('speechSynthesis' in window) window.speechSynthesis.cancel(); updateSpeakerIcon(); }
+function updateSpeakerIcon(){
+  const b=$('#speaker'); const speaking=window.speechSynthesis&&window.speechSynthesis.speaking;
+  b.textContent = speakOn?'🔊':'🔈';
+  b.title = speakOn?'Reading replies aloud (click to mute)':'Read replies aloud (off)';
+  b.classList.toggle('active', speakOn || speaking);
+}
+function toggleSpeaker(){
+  speakOn=!speakOn;
+  if(!speakOn) stopSpeaking();        // muting also stops any current speech
+  updateSpeakerIcon();
+}
+// Esc always stops speech.
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') stopSpeaking(); });
+
+function isStopCommand(t){
+  const s=(t||'').toLowerCase().replace(/[.!,?]/g,'').trim();
+  return STOP_WORDS.includes(s);
+}
+function toggleMic(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){addMsg('Voice input needs Chrome.','kian');return;}
+  const mic=$('#mic'); if(recognizing){recognition.stop();return;}
+  recognition=new SR(); recognition.lang='en-US'; recognition.interimResults=false;
+  recognition.onstart=()=>{recognizing=true;mic.classList.add('active');};
+  recognition.onend=()=>{recognizing=false;mic.classList.remove('active');};
+  recognition.onresult=e=>{
+    const t=e.results[0][0].transcript;
+    if(isStopCommand(t)){ stopSpeaking(); return; }  // "stop" cancels speech, isn't sent
+    input.value=t; send();
+  };
+  recognition.start();
+}
+
+// ---- Model picker ----
+async function loadModels(){
+  try{
+    const d=await (await fetch('/models')).json(); const sel=$('#model-picker'); sel.innerHTML='';
+    (d.models||[]).forEach(m=>{const o=document.createElement('option');o.value=m;o.textContent=m;if(m===d.current)o.selected=true;sel.appendChild(o);});
+    if(!d.models||!d.models.length) sel.innerHTML='<option>'+(d.current||'no models')+'</option>';
+    sel.onchange=async()=>{await fetch('/set_model',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:sel.value})});};
+  }catch(e){}
+}
+
+// ---- Boot ----
+loadModels(); loadStats(); loadOverviewExtras(); poll();
+setInterval(poll, 1500);
+setInterval(()=>{ loadStats(); if(activeView==='overview')loadOverviewExtras(); if(activeView==='logs')loadLogs(false); }, 4000);
+setInterval(()=>{ if(activeView==='tasks')loadTasks(); if(activeView==='jobs')loadJobs(); }, 8000);
+</script>
+</body>
+</html>

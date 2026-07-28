@@ -1,0 +1,12 @@
+pyyaml>=6.0
+requests>=2.31
+httpx>=0.27
+beautifulsoup4>=4.12
+ddgs>=9.0          # maintained DuckDuckGo client; survives DDG markup churn
+sentence-transformers>=2.7
+numpy>=1.26
+rich>=13.7
+typer>=0.12
+fastapi>=0.110
+uvicorn>=0.29
+# Voice deps (vosk, sounddevice) live in requirements-voice.txt — Phase 3 only
