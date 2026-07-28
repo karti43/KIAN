@@ -3,6 +3,35 @@
 **Knowledge & Intelligence Autonomous Navigator.** A local personal AI agent
 that runs entirely on your Mac. No paid APIs, no cloud, no telemetry.
 
+![Python](https://img.shields.io/badge/python-3.12-blue)
+![LLM](https://img.shields.io/badge/LLM-Ollama%20(local)-black)
+![Platform](https://img.shields.io/badge/platform-macOS-lightgrey)
+![License](https://img.shields.io/badge/license-MIT-green)
+![Tests](https://img.shields.io/badge/tests-passing-brightgreen)
+
+> A multi-agent assistant built around one constraint: **it must run 100% locally
+> on an 8GB MacBook Air — no OpenAI, no cloud, no data leaving the machine.** That
+> constraint drove every design decision here, from a two-tier model split (a fast
+> 7B router + a small reasoning model) to session-bridged memory that fits in SQLite.
+
+**Why it's interesting (for anyone reading the code):**
+- **Multi-agent orchestration** — a router LLM classifies intent, a planner LLM
+  composes the answer, and 15 specialized agents do the work. Unambiguous commands
+  skip the LLM router entirely via a deterministic pre-router (fast + cheap).
+- **Runs on constrained hardware** — deliberate model choices, RAM-aware model
+  swapping, and `<think>`-tag stripping so a reasoning model can be swapped in
+  without freezing an 8GB machine.
+- **Real automation** — local job scraping (JobSpy aggregators + Greenhouse/Lever/
+  Ashby public APIs), resume tailoring with ATS keyword coverage, and a
+  human-in-the-loop apply pipeline that **never auto-submits**.
+- **Memory that makes sense** — every chat is a fresh session, but a bounded
+  "bridge" pulls the tail of your last session so "make changes" resolves.
+- **Privacy by construction** — no telemetry, no API keys, prompt-injection
+  wrapping on all tool output, and an owner-only trust model.
+
+**Stack:** Python 3.12 · [Ollama](https://ollama.com) (local LLMs) · FastAPI ·
+SQLite + sentence-transformers (embeddings) · Selenium/Playwright · macOS launchd.
+
 ```
 Voice / Text / Siri
         ↓
@@ -44,8 +73,14 @@ bash scripts/setup.sh
 ```
 
 Installs (skips anything you have): Homebrew, python@3.12, ollama, pulls
-models (`llama3.2:3b` + `qwen2.5:3b-instruct`), creates `.venv`, installs
-deps, pre-warms the multilingual embedder cache.
+models, creates `.venv`, installs deps, pre-warms the multilingual embedder cache.
+
+**Models** (configurable in `config.yaml` → `models:`):
+- `qwen2.5:7b-instruct` — router + everyday brain (fast, clean JSON)
+- `deepseek-r1:1.5b` — reasoning brain for planning/tailoring (fits alongside qwen on 8GB)
+- `paraphrase-multilingual-MiniLM-L12-v2` — embeddings (recall + job pre-filter)
+
+Swap these for bigger models if you have the RAM — the architecture is model-agnostic.
 
 After setup, no install runs again — daily use is silent.
 
@@ -223,6 +258,26 @@ See [SAFETY.md](SAFETY.md). Key points:
 - No `shell=True` exists in the codebase.
 - File operations sandboxed to `~/KIAN`, `~/Documents`, `~/Desktop`.
 - Form filler never auto-submits without permission.
+
+## Limitations & lessons
+
+Built and run on an 8GB MacBook Air — this project is as much about **engineering
+within hard constraints** as it is about features. Honest boundaries:
+
+- **8GB RAM is the ceiling.** A dense 8B reasoning model swaps to disk and freezes
+  the machine; the working setup pairs a 7B instruct model with a 1.5B reasoning
+  model that fit in memory together. Bigger/better models need more RAM, not
+  cleverer code.
+- **macOS-only.** Deep hooks into launchd, AppleScript (Calendar/Chrome),
+  `screencapture`, and `say` mean it won't run on Linux/Windows as-is.
+- **Aggregators fight bots.** LinkedIn/Indeed block headless scraping; the reliable
+  path is the ATS public APIs (Greenhouse/Lever/Ashby) + logged-in real Chrome.
+- **Local models trade quality for privacy.** A 1.5–7B local model won't match a
+  frontier cloud model — that's the deliberate cost of "no data leaves the machine."
+
+**What building it taught me:** multi-agent routing, RAG/embedding recall, prompt-
+injection defense, LLM latency/RAM tradeoffs, and designing a human-in-the-loop
+automation pipeline that fails safe.
 
 ## Project layout
 
